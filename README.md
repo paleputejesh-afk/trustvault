@@ -10,10 +10,14 @@ Secure document sharing: server-side authorisation, instant revocation, hash-cha
 ADMIN_EMAIL (that email becomes admin on signup), AUDIT_KEY (HMAC secret for the audit chain, required in production),
 DB_PATH and UPLOAD_DIR (point both at a persistent disk).
 
-## Deploy (Render + persistent disk)
-1. New Web Service from this repo, build `npm install`, start `npm start`.
-2. Add a disk mounted at `/data`; set env vars from `.env.example`.
-3. Sign up with ADMIN_EMAIL straight away to claim the admin role.
+## Deploy (Railway free plan + volume)
+1. New Project -> Deploy from GitHub repo.
+2. Add a Volume mounted at /data.
+3. Variables: NODE_ENV=production, AUDIT_KEY, ADMIN_EMAIL, DB_PATH=/data/trustvault.db, UPLOAD_DIR=/data/uploads.
+4. Settings -> Networking -> Generate Domain.
+5. Sign up with ADMIN_EMAIL first to claim admin.
+
+Live: https://trustvault-production-3c16a238.up.railway.app
 
 ## Design
 See THREATS.md (attacks, defences, tests). Every access decision goes through `access()` in server.js.

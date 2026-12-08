@@ -18,5 +18,11 @@
 
 ## Known limits (honest)
 - A `view` user can still screenshot or save what the browser renders; we block the download *endpoint*, not the eyes.
-- Login rate limit is in-memory (resets on restart, per instance).
-- An admin with DB-file access could rewrite the whole chain; for stronger guarantees, publish the latest hash externally.
+- Login rate limit is per IP+email and kept in memory (resets on restart, per instance). An attacker can temporarily lock a user out by failing logins for their email; a server restart clears it.
+- The audit chain uses an HMAC keyed by `AUDIT_KEY`. Someone with both database write access and that key could rewrite the whole chain; for stronger guarantees, publish the latest hash externally.
+
+## Tested on the live deployment
+- After revoke, a previously working /view URL returned 404 for the revoked user.
+- Share, view and revoke each wrote exactly one audit entry.
+- After a redeploy, users, files and the audit log were still present (Railway volume).
+- /api/audit/verify returned {"ok":true} for the full chain.
