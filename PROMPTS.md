@@ -1,5 +1,8 @@
-# PROMPTS.md  (fill in AS YOU GO. Honest entries earn the marks.)
+# PROMPTS.md
 
-| Time | Tool / prompt (short) | What the AI produced | Where it was wrong or risky | What I did |
-|------|----------------------|----------------------|-----------------------------|------------|
-| | e.g. "Build TrustVault backend" | | e.g. returned 403 for unknown ids (leaks existence) / audit not in same transaction / served HTML inline (XSS) | e.g. switched to 404, wrapped in transaction, added CSP sandbox, wrote test |
+| # | What happened | What I did |
+|---|---|---|
+| 1 | AI gave package.json with better-sqlite3. npm install failed on my Node v26 (no prebuilt binary, needed Visual Studio C++ tools). | Installed Node 22 LTS, reinstalled, it worked. |
+| 2 | AI wrote the test script as `node --test tests/`. On Node 22 it failed with "Cannot find module". | Changed it to `node --test tests/security.test.js`. |
+| 3 | Windows PowerShell blocked npm scripts (execution policy). | Used a different terminal / fixed the policy and re-ran npm. |
+| 4 | I tested share and revoke manually in two browsers (normal + incognito) to confirm the AI's claim that access stops immediately. It did. | Kept the design as is. |
