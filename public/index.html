@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrustVault</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#15181d;--card:#fff;--bd:#d9dde3;--ac:#1f5eff}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e8eaee;--card:#1d2026;--bd:#333943;--ac:#6b93ff}}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:820px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin:12px 0}
+input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--fg)}
+button{cursor:pointer;background:var(--ac);color:#fff;border:0}button.s{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:6px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:4px;border-bottom:1px solid var(--bd)}
+#msg{color:#c0392b;min-height:1.2em}
+</style></head><body><main>
+<h1>TrustVault</h1><div id="msg"></div><div id="app"></div></main>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(p,o={}){const r=await fetch('/api'+p,{credentials:'same-origin',...o,headers:o.body&&!(o.body instanceof FormData)?{'Content-Type':'application/json'}:undefined,body:o.body instanceof FormData?o.body:o.body&&JSON.stringify(o.body)});
+ const j=await r.json().catch(()=>({}));if(!r.ok){$('#msg').textContent=j.error||'error';throw j}$('#msg').textContent='';return j}
+let me=null;
+async function init(){try{me=await api('/me')}catch{me=null}me?home():authView()}
+function authView(){$('#app').innerHTML=`<div class=card><h3>Sign in / Sign up</h3><div class=row style="justify-content:flex-start">
+<input id=e placeholder=email><input id=p type=password placeholder="password (8+)">
+<button id=li>Log in</button><button id=su class=s>Sign up</button></div></div>`;
+ const go=path=>()=>api(path,{method:'POST',body:{email:$('#e').value,password:$('#p').value}}).then(init).catch(()=>{});
+ $('#li').onclick=go('/login');$('#su').onclick=go('/signup')}
+async function home(){const d=await api('/documents');
+ $('#app').innerHTML=`<div class=row><span>${esc(me.email)} (${me.role})</span><span>${me.role==='admin'?'<button class=s id=adm>Admin audit</button> ':''}<button class=s id=lo>Log out</button></span></div>
+<div class=card><h3>Upload</h3><input type=file id=f><button id=up>Upload</button></div>
+<div class=card><h3>My documents</h3>${d.owned.map(x=>`<div class=row><span>${esc(x.name)}</span><span>
+<a href="/api/documents/${x.id}/view" target=_blank>view</a> · <a href="/api/documents/${x.id}/download">download</a>
+<button class=s data-m="${x.id}">Manage</button><button class=s data-d="${x.id}">Delete</button></span></div><div id="m${x.id}"></div>`).join('')||'<i>none</i>'}</div>
+<div class=card><h3>Shared with me</h3>${d.shared.map(x=>`<div class=row><span>${esc(x.name)} <small>from ${esc(x.owner)} · ${x.level}</small></span><span>
+<a href="/api/documents/${x.id}/view" target=_blank>view</a>${x.level==='download'?` · <a href="/api/documents/${x.id}/download">download</a>`:''}</span></div>`).join('')||'<i>none</i>'}</div>
+<div id=au></div>`;
+ $('#lo').onclick=()=>api('/logout',{method:'POST'}).then(init);
+ if($('#adm'))$('#adm').onclick=async()=>showAudit(await api('/audit'),'All activity (admin)');
+ $('#up').onclick=()=>{const f=$('#f').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);api('/documents',{method:'POST',body:fd}).then(home).catch(()=>{})};
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Delete?')&&api('/documents/'+b.dataset.d,{method:'DELETE'}).then(home));
+ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>manage(b.dataset.m))}
+async function manage(id){const s=await api(`/documents/${id}/shares`),el=$('#m'+id);
+ el.innerHTML=`<div class=card>${s.map(x=>`<div class=row><span>${esc(x.email)} — ${x.level}</span><button class=s data-r="${x.user_id}">Revoke</button></div>`).join('')||'<i>not shared</i>'}
+ <div class=row style="justify-content:flex-start"><input id=se placeholder="colleague email"><select id=sl><option>view<option>download</select><button id=sb>Share</button><button class=s id=ab>Audit log</button></div></div>`;
+ el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>api(`/documents/${id}/shares/${b.dataset.r}`,{method:'DELETE'}).then(()=>manage(id)));
+ $('#sb').onclick=()=>api(`/documents/${id}/shares`,{method:'POST',body:{email:$('#se').value,level:$('#sl').value}}).then(()=>manage(id)).catch(()=>{});
+ $('#ab').onclick=async()=>showAudit(await api(`/documents/${id}/audit`),'Audit log')}
+function showAudit(rows,t){$('#au').innerHTML=`<div class=card><h3>${t}</h3><table><tr><th>#<th>Time<th>Actor<th>Action<th>Doc<th>Detail</tr>${rows.map(r=>`<tr><td>${r.id}<td>${esc(r.ts)}<td>${esc(r.actor||'-')}<td>${esc(r.action)}<td>${esc((r.doc_id||'').slice(0,8))}<td>${esc(r.detail)}</tr>`).join('')}</table></div>`}
+init();
+</script></body></html>
